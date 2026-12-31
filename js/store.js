@@ -16,7 +16,7 @@ async function open(state, note) {
   mode ||= 'local';
   if (mode === 'local') { clearTimeout(slow); root.addEventListener('storage', e => { if (e.key === key(slot) && e.newValue) { try { const s = JSON.parse(e.newValue); if (s.rev > rev) onState(s, true); } catch { /* 깨진 값은 무시 */ } } }); }
 }
-// 한 칸(main 진짜 기록, test 시험용)을 연다
+// 기록을 연다
 function load(s) {
   if (dirty && doc) doc.set(dirty).catch(() => {}); // 옮겨 가기 전에 남은 것을 마저 쓴다
   slot = s; rev = -1; off?.(); off = null; dirty = null;
@@ -48,5 +48,5 @@ async function pump() { // 한 번에 하나씩만 쓴다. 그사이 바뀐 것�
 }
 // 오래 덮어 두었다가 다시 열면 다른 기기에서 바뀐 것부터 받아 온다
 async function fresh() { if (mode !== 'cloud' || !doc || busy || dirty) return; try { const s = await doc.get(); if (s.exists && !s.metadata.fromCache && s.data().rev > rev) { const v = JSON.parse(JSON.stringify(s.data())); rev = v.rev; onState(v, true); } } catch { /* 구독이 이어서 알려 준다 */ } }
-root.Store = { open, load, save, fresh, use, get mode() { return mode; }, get slot() { return slot; } };
+root.Store = { open, load, save, fresh, use, get mode() { return mode; } };
 })(window);
