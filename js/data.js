@@ -133,7 +133,7 @@ const D = {
   raidHurt: lv => 1 + 0.15 * lv,        // 기한 넘긴 퀘스트가 있으면 밤마다 토벌 보스도 때린다 (퀘스트 하나마다)
 
   /* ---------- 상점 ---------- */
-  potionPrice: lv => 20 + 2 * lv,       // 보상 탭의 오늘의 물약
+  potionPrice: lv => 20 + 2 * lv,       // 골드 상점의 체력 물약, 하루에 1개
   goldShop: { incub: 110, candle: 90, clover: 90 },
   mounts: { sheep: 20, unicorn: 26, dragon: 30, whale: 34 },          // 탑승펫: 다 자란 채 안장까지 얹어서
   gemShop: { elixir: 1, food: 1, foodN: 3, saddle: 4, reset: 5 },
