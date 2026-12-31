@@ -1,0 +1,44 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<title>Quest</title>
+<meta name="description" content="할 일을 게임처럼 해내는 리마인더">
+<meta name="robots" content="noindex">
+<meta name="theme-color" content="#101a1d">
+<link rel="manifest" href="manifest.json">
+<link rel="icon" href="icon-192.png">
+<link rel="apple-touch-icon" href="icon-192.png">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,interactive-widget=resizes-content">
+<meta name="color-scheme" content="dark">
+<style>@font-face{font-family:"Pretendard Variable";src:url(font.woff2) format("woff2");font-weight:45 920;font-display:swap}</style>
+<link rel="preload" href="font.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<div id="stage">
+  <canvas id="cv" aria-hidden="true"></canvas>
+  <div id="over"></div>
+  <div id="fx" aria-hidden="true"></div>
+  <header id="top"></header>
+  <section id="hud" aria-label="캐릭터 상태"></section>
+</div>
+<nav id="nav" aria-label="메뉴"></nav>
+<main id="main"><p class="load">세계를 불러오는 중이에요</p></main>
+<dialog id="dlg"></dialog>
+<div id="alarm" role="alert" hidden></div>
+<div id="toast" role="status"></div>
+<input id="restore" type="file" accept="application/json,.json" hidden>
+<script src="js/data.js"></script>
+<script src="js/engine.js"></script>
+<script src="js/pixel.js"></script>
+<script src="js/hero.js"></script>
+<script src="js/beasts.js"></script>
+<script src="js/items.js"></script>
+<script src="js/lands.js"></script>
+<script src="js/scene.js"></script>
+<script src="js/store.js"></script>
+<script src="js/web.js"></script>
+<script src="js/app.js"></script>
+</body>
+</html>
