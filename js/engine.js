@@ -11,17 +11,6 @@ const toDate = s => { const [y, m, d] = s.split('-').map(Number); return new Dat
 const addDays = (s, n) => { const d = toDate(s); d.setDate(d.getDate() + n); return iso(d); };
 const diffDays = (a, b) => Math.round((toDate(b) - toDate(a)) / 864e5); // a 에서 b 까지 며칠
 const todayOf = (now = new Date(), start = 0) => { const d = new Date(now); d.setHours(d.getHours() - start); return iso(d); };
-// 반복: 숫자는 요일 묶음(일 1, 월 2, 화 4 ...), 'm' 은 매달
-function nextDue(from, rep, after) {
-  let d = from; const day = toDate(from).getDate();
-  for (let i = 0; i < 800; i++) {
-    if (rep === 'm') { const c = toDate(d), y = c.getFullYear(), m = c.getMonth() + 1, last = new Date(y, m + 1, 0).getDate(); d = iso(new Date(y, m, Math.min(day, last))); }
-    else { do d = addDays(d, 1); while (!(rep & (1 << toDate(d).getDay()))); }
-    if (d > after) return d;
-  }
-  return d;
-}
-const firstDue = (from, rep) => { if (!rep || rep === 'm') return from; let d = from; for (let i = 0; i < 7 && !(rep & (1 << toDate(d).getDay())); i++) d = addDays(d, 1); return d; };
 
 /* ---------- 주사위: 다시 열어도 이어지게 상태 안에 둔다 ---------- */
 function rand(s) { s.seed = (s.seed + 0x6d2b79f5) | 0; let t = Math.imul(s.seed ^ (s.seed >>> 15), 1 | s.seed); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; }
@@ -64,6 +53,8 @@ function gainExp(s, n, ev) {
     h.hp = stats(s).maxHp; if (h.cls) h.mp = stats(s).maxMp; ev.push(e); // 레벨이 오르면 HP를 모두 회복한다
   }
 }
+// 레벨이 떨어진 만큼 투자한 포인트도 돌아간다
+function trim(s) { const h = s.hero; let over = STATS.reduce((a, k) => a + h.alloc[k], 0) - Math.max(0, h.lv - D.classLv); while (over-- > 0) { const k = STATS.reduce((a, b) => (h.alloc[b] > h.alloc[a] ? b : a)); h.alloc[k]--; } }
 // HP가 0이 되면: 레벨이 하나 떨어지고, 골드를 모두 잃고, 장비 하나를 잃는다
 function fall(s) {
   const h = s.hero, e = { k: 'fall', from: h.lv, gold: h.gold, gear: null };
@@ -71,22 +62,21 @@ function fall(s) {
   const own = []; for (const slot in s.gear) for (const kind in s.gear[slot]) { const g = s.gear[slot][kind]; if (g.lv > 0 && !g.lost && kind !== 'club') own.push([slot, kind, s.wear[slot] === kind]); }
   const worn = own.filter(x => x[2]), pool = worn.length ? worn : own;
   if (pool.length) { const [slot, kind] = pool[Math.floor(rand(s) * pool.length)]; s.gear[slot][kind].lost = true; if (s.wear[slot] === kind) s.wear[slot] = slot === 'weapon' ? 'club' : null; e.gear = { slot, kind, lv: s.gear[slot][kind].lv }; }
-  let over = STATS.reduce((a, k) => a + h.alloc[k], 0) - Math.max(0, h.lv - D.classLv); // 레벨이 떨어진 만큼 투자한 포인트도 돌아간다
-  while (over-- > 0) { const k = STATS.reduce((a, b) => (h.alloc[b] > h.alloc[a] ? b : a)); h.alloc[k]--; }
-  s.adv.run = null; h.hp = stats(s).maxHp; h.mp = Math.min(h.mp, stats(s).maxMp); return e;
+  trim(s); for (const x of s.done) x.void = true; s.adv.run = null; // 쓰러지면서 이미 잃은 경험치와 골드는, 완수를 되돌려도 또 잃지 않는다
+  h.hp = stats(s).maxHp; h.mp = Math.min(h.mp, stats(s).maxMp); return e;
 }
 function hurt(s, n, ev) { const h = s.hero; h.hp = Math.max(0, h.hp - n); if (h.hp <= 0) { ev.push(fall(s)); return true; } return false; }
 
 // 완수하면 받을 보상: 난이도와 종류로만 정해진다. 마감은 상관없다
 function preview(s, q) {
-  const d = D.diff[q.d], t = stats(s), m = q.t === 'main' ? D.mainBonus : 1;
-  return { exp: Math.round(d.exp * m * (1 + D.expUp(t.int)) * (s.buff.exp > 0 ? 2 : 1)), gold: Math.round(d.gold * m * (1 + D.goldUp(t.luk)) * (s.buff.gold > 0 ? 2 : 1)) };
+  const d = D.diff[q.d], t = stats(s), m = q.t === 'main' ? D.mainBonus : 1, had = q.back || {}; // back: 되돌렸을 때 이미 써 버려서 돌려받지 못한 몫은 다시 주지 않는다
+  return { exp: Math.max(0, Math.round(d.exp * m * (1 + D.expUp(t.int)) * (s.buff.exp > 0 ? 2 : 1)) - (had.exp || 0)), gold: Math.max(0, Math.round(d.gold * m * (1 + D.goldUp(t.luk)) * (s.buff.gold > 0 ? 2 : 1)) - (had.gold || 0)) };
 }
 
 /* ---------- 토벌 보스 ---------- */
 const raidMax = (s, id) => Math.round(D.raids[id].hits * stats(s).atk * 0.95);
-function hitRaid(s, mult, ev) {
-  if (!s.raid) return; const t = stats(s), crit = rand(s) < t.crit, dmg = Math.max(1, Math.round(t.atk * mult * (0.9 + rand(s) * 0.2) * (crit ? D.critX : 1)));
+function hitRaid(s, mult, ev, was) { // was: 되돌렸던 퀘스트는 처음과 똑같은 피해를 준다
+  if (!s.raid) return; const t = stats(s), crit = was ? was.crit : rand(s) < t.crit, dmg = was ? was.dmg : Math.max(1, Math.round(t.atk * mult * (0.9 + rand(s) * 0.2) * (crit ? D.critX : 1)));
   s.raid.hp = Math.max(0, s.raid.hp - dmg); const e = { k: 'raid', id: s.raid.id, dmg, crit };
   if (s.raid.hp <= 0) { const id = s.raid.id, w = D.raids[id].win; e.win = { gold: w.gold, gem: w.gem, items: [], pet: null }; s.hero.gold += w.gold; s.hero.gems += w.gem; for (let i = 0; i < (w.egg || 0); i++) { const egg = pickW(s, D.eggOdds); give(s, egg); e.win.items.push(egg); } if (w.pet) { if (s.pets[w.pet]) { s.pets[w.pet].g = Math.min(100, s.pets[w.pet].g + D.twin); e.win.twin = w.pet; } else { s.pets[w.pet] = { g: 0 }; s.pet ??= w.pet; e.win.pet = w.pet; } } s.raids[id] = (s.raids[id] || 0) + 1; s.raid = null; }
   ev.push(e);
@@ -95,17 +85,33 @@ const startRaid = (s, id) => { const max = raidMax(s, id); s.raid = { id, hp: ma
 
 /* ---------- 퀘스트 완수 ---------- */
 function complete(s, id, today, at = Date.now()) {
-  const i = s.quests.findIndex(q => q.id === id); if (i < 0) return []; const q = s.quests[i], d = D.diff[q.d], ev = [], h = s.hero, r = preview(s, q), t = stats(s), lucky = s.buff.gold > 0 ? 2 : 1;
+  const i = s.quests.findIndex(q => q.id === id); if (i < 0) return []; const q = s.quests[i], d = D.diff[q.d], ev = [], h = s.hero, r = preview(s, q), t = stats(s), lucky = s.buff.gold > 0 ? 2 : 1, b = q.back;
+  const u = { q: { ...q }, hp: h.hp, mp: h.mp }; if (s.raid && !b?.nohit) u.raid = { id: s.raid.id, hp: s.raid.hp, n: s.raids[s.raid.id] || 0 }; // u: 나중에 되돌릴 때 쓸 기록
   h.gold += r.gold; const l = logOf(s, today); l.q++; l.exp += r.exp; l.gold += r.gold; ev.push({ k: 'gain', exp: r.exp, gold: r.gold });
-  if (s.buff.exp > 0) s.buff.exp--; if (s.buff.gold > 0) s.buff.gold--;
-  if (h.cls) { const n = Math.min(d.mp, t.maxMp - h.mp); if (n > 0) { h.mp += n; ev.push({ k: 'mp', n }); } }
-  if (rand(s) < d.egg * (q.t === 'main' ? 1.3 : 1) * (1 + D.dropUp(t.luk)) * lucky) { const e = pickW(s, D.eggOdds); give(s, e); ev.push({ k: 'item', id: e }); }
-  if (q.t === 'main' && q.d === 3 && rand(s) < D.gemLucky * (1 + D.dropUp(t.luk))) { h.gems++; ev.push({ k: 'gem', n: 1 }); }
-  hitRaid(s, d.hit * (q.t === 'main' ? 1.3 : 1), ev); gainExp(s, r.exp, ev);
-  s.done.unshift({ id: q.id, n: q.n, t: q.t, d: q.d, day: today, at, exp: r.exp, gold: r.gold }); s.done.length = Math.min(s.done.length, 200);
-  if (q.rep) { q.due = nextDue(q.due || today, q.rep, today); q.miss = 0; q.streak = (q.streak || 0) + 1; } else s.quests.splice(i, 1);
+  if (s.buff.exp > 0) { s.buff.exp--; u.bx = 1; } if (s.buff.gold > 0) { s.buff.gold--; u.bg = 1; }
+  if (h.cls) { const n = Math.min(d.mp - (b?.mp || 0), t.maxMp - h.mp); if (n > 0) { h.mp += n; ev.push({ k: 'mp', n }); } }
+  // 한 번 되돌린 퀘스트는 주사위를 다시 굴리지 않고, 되돌릴 때 내놓은 것만 다시 받는다
+  const egg = b ? b.egg : rand(s) < d.egg * (q.t === 'main' ? 1.3 : 1) * (1 + D.dropUp(t.luk)) * lucky ? pickW(s, D.eggOdds) : null, gem = b ? b.gem : q.t === 'main' && q.d === 3 && rand(s) < D.gemLucky * (1 + D.dropUp(t.luk));
+  if (egg) { give(s, egg); u.egg = egg; ev.push({ k: 'item', id: egg }); } if (gem) { h.gems++; u.gem = 1; ev.push({ k: 'gem', n: 1 }); }
+  if (!b?.nohit) hitRaid(s, d.hit * (q.t === 'main' ? 1.3 : 1), ev, b?.hit); gainExp(s, r.exp, ev); if (b?.hp) h.hp = Math.max(u.hp, h.hp - b.hp);
+  u.hp = h.hp - u.hp; u.mp = h.mp - u.mp; if (u.raid) { const e = ev.find(x => x.k === 'raid'); u.raid.hp -= s.raid ? s.raid.hp : 0; u.raid.hit = { dmg: e.dmg, crit: e.crit }; }
+  s.quests.splice(i, 1); s.done.unshift({ id: q.id, n: q.n, t: q.t, d: q.d, day: today, at, exp: r.exp, gold: r.gold, u }); s.done.length = Math.min(s.done.length, 200); for (const x of s.done.slice(60)) delete x.u;
   return ev;
 }
+// 완수를 되돌린다: 퀘스트를 다시 꺼내고, 그때 받은 것을 돌려놓는다. 이미 써 버린 것은 back 에 적어 두었다가 다시 완수할 때 그만큼 빼고 준다
+function undo(s, id, at, today) {
+  const i = s.done.findIndex(x => x.id === id && x.at === at); if (i < 0) return null; const [x] = s.done.splice(i, 1), u = x.u || {}, h = s.hero, old = u.q?.back || {}, lv = h.lv;
+  const gold = x.void ? 0 : Math.min(h.gold, x.gold), exp = x.void ? 0 : Math.min(x.exp, total(h)), back = { exp: (old.exp || 0) + x.exp - exp, gold: (old.gold || 0) + x.gold - gold, egg: null, gem: 0, hp: old.hp || 0, mp: old.mp || 0, nohit: !!old.nohit || !x.u };
+  h.gold -= gold; h.exp -= exp; while (h.exp < 0) { h.lv--; h.exp += D.need(h.lv); } trim(s);
+  if (u.egg && has(s, u.egg)) { give(s, u.egg, -1); back.egg = u.egg; } if (u.gem && h.gems > 0) { h.gems--; back.gem = 1; }
+  if (u.bx) s.buff.exp++; if (u.bg) s.buff.gold++;
+  if (u.raid) { back.hit = u.raid.hit; if (s.raid?.id === u.raid.id && (s.raids[u.raid.id] || 0) === u.raid.n) s.raid.hp = Math.min(s.raid.max, s.raid.hp + u.raid.hp); else back.nohit = true; } // 이미 물리친 보스는 되살리지 않는다
+  if (!x.void) { const hp = Math.min(Math.max(0, u.hp || 0), h.hp - 1), mp = Math.min(Math.max(0, u.mp || 0), h.mp); back.hp += Math.max(0, u.hp || 0) - hp; back.mp += Math.max(0, u.mp || 0) - mp; h.hp -= hp; h.mp -= mp; } clampAll(s);
+  const l = s.log[x.day]; if (l) { l.q = Math.max(0, l.q - 1); l.exp = Math.max(0, l.exp - x.exp); l.gold = Math.max(0, l.gold - x.gold); }
+  const q = u.q ? { ...u.q } : { id: x.id, t: x.t, n: x.n, d: x.d, due: addDays(today, 1), memo: '', miss: 0, made: x.day, at: x.at }; if (q.due && q.due < today && !q.miss) q.due = today; if (s.quests.some(y => y.id === q.id)) q.id = uid(); q.back = back; s.quests.push(q);
+  return { q, exp, gold, egg: back.egg, gem: back.gem, lv: h.lv, from: lv };
+}
+const total = h => { let n = h.exp; for (let i = 1; i < h.lv; i++) n += D.need(i); return n; }; // 레벨 1부터 모은 경험치
 /* ---------- 습관: 나쁜 습관만. 할 때마다 HP가 줄고, 안 하면 아무 일도 없다 ---------- */
 function habit(s, id, today) {
   const b = s.habits.find(x => x.id === id), n = D.bad[b.d], ev = [{ k: 'hurt', n }];
@@ -121,7 +127,7 @@ function rollover(s, today) {
     rep.days++; const t = stats(s), soft = s.buff.will && s.buff.will.day === D0 ? s.buff.will.x : 1, late = s.quests.filter(q => q.due && q.due <= D0);
     for (const q of late) {
       const n = Math.round(D.late[q.t][q.d] * soft), r = (rep.hits[q.id] ??= { n: q.n, t: q.t, dmg: 0, days: 0 });
-      q.miss = (q.miss || 0) + 1; q.streak = 0; if (q.rep) q.due = nextDue(q.due, q.rep, D0);
+      q.miss = (q.miss || 0) + 1;
       if (rep.fall) continue; r.dmg += n; r.days++; const ev = []; if (hurt(s, n, ev)) rep.fall = ev[0]; // 오래 비워도 한 번에 한 번만 쓰러진다
     }
     if (s.raid && late.length && !rep.fall) { const n = Math.round(Math.max(1, D.raidHurt(s.hero.lv) * late.length * t.guard) * soft); rep.raid += n; rep.raidId = s.raid.id; const ev = []; if (hurt(s, n, ev)) rep.fall = ev[0]; }
@@ -212,7 +218,7 @@ function clear(s) { // 깃발에 닿으면 보상을 받는다
 }
 const retreat = s => { s.adv.run = null; };
 
-const API = { D, STATS, iso, toDate, addDays, diffDays, todayOf, nextDue, firstDue, rand, uid, create, stats, gearOf, gearStat, gearName, gearLabel, evoOf, plusOf, gearPrice, stepCost, buyGear, wear, weaponsFor, clampAll, give, has, preview, complete, habit, rollover, startRaid, raidMax, setClass, canLearn, usable, useLife, useItem, stageOf, hatch, feed, regionOf, loopOf, crew, startRun, act, clear, retreat, gainExp, fall, hurt, logOf };
+const API = { D, STATS, iso, toDate, addDays, diffDays, todayOf, rand, uid, create, stats, gearOf, gearStat, gearName, gearLabel, evoOf, plusOf, gearPrice, stepCost, buyGear, wear, weaponsFor, clampAll, give, has, preview, complete, undo, habit, rollover, startRaid, raidMax, setClass, canLearn, usable, useLife, useItem, stageOf, hatch, feed, regionOf, loopOf, crew, startRun, act, clear, retreat, gainExp, fall, hurt, logOf };
 root.Game = API;
 if (typeof module !== 'undefined') module.exports = API;
 })(typeof window !== 'undefined' ? window : globalThis);
