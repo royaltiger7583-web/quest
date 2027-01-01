@@ -27,7 +27,7 @@ const sfx = { stamp: () => snd([[170, 0.09, 60]], 'triangle', 0.16), coin: () =>
 
 /* ---------- 상태 바꾸기 ---------- */
 const can = () => { if (S && sure) return true; toast(note || '아직 불러오는 중이에요. 잠시 뒤 다시 눌러 주세요'); return false; };
-function mutate(fn, o = {}) { const r = fn(S); S.rev++; Store.save(S); if (!o.quiet) render(); else head(); return r; }
+function mutate(fn, o = {}) { const r = fn(S); S.rev++; Store.save(S, o.auto); if (!o.quiet) render(); else head(); return r; }
 const TB = $('#toast'); // 창이 열려 있으면 알림도 창 위로 올린다
 function toast(text, act, fn, img) { const box = TB, d = document.createElement('div'), home = dlg.open ? dlg : document.body; if (box.parentNode !== home) home.append(box); if (img) d.insertAdjacentHTML('beforeend', ic(img)); d.append(document.createTextNode(text)); if (act) { const b = document.createElement('button'); b.textContent = act; b.onclick = () => { d.remove(); fn(); }; d.append(b); } box.append(d); while (box.children.length > 3) box.firstChild.remove(); setTimeout(() => d.remove(), act ? 5000 : 3000); }
 
@@ -274,7 +274,7 @@ function reLook(n, v) { // 하나를 고르면 나머지 그림도 그 모습으
   for (const [id, html] of [['sex', sexOpts], ['hair', hairOpts]]) { const e = $('#o-' + id); if (!e) continue; const t = document.createElement('div'); t.innerHTML = html(); const a = e.querySelectorAll('label'), b = t.querySelectorAll('label'); a.forEach((x, i) => { x.querySelector('i').replaceWith(b[i].querySelector('i')); x.querySelector('input').checked = b[i].querySelector('input').checked; }); }
   const p = $('#lookpic'); if (p) p.innerHTML = heroPic({ ...cfgOf(S), ...headCfg(lookCfg()) }, 2); else scene();
 }
-function createHtml() { return `<form class="make" data-f="create"><h2 class="h2">나만의 캐릭터 만들기 <small>할 일을 해낼수록 함께 강해져요</small></h2><div class="win pad">${lookForm()}<div class="end"><button class="btn red" style="min-height:58px;font:700 24px/1 var(--txt)">모험 시작</button></div></div><p class="none" style="margin-top:16px">쓰던 기록이 있다면 <button type="button" data-a="restore" style="text-decoration:underline;min-height:44px">백업 파일 불러오기</button></p></form>`; }
+function createHtml() { return `<form class="make" data-f="create"><h2 class="h2">나만의 캐릭터 만들기 <small>할 일을 해낼수록 함께 강해져요</small></h2><div class="win pad">${lookForm()}<div class="end"><button class="btn red" style="min-height:58px;font:700 24px/1 var(--txt)">모험 시작</button></div></div><p class="none" style="margin-top:16px">쓰던 기록이 있다면 <button type="button" data-a="restore" style="text-decoration:underline;min-height:44px">백업 파일 불러오기</button></p>${window.QuestSync?.hello() || ''}</form>`; }
 
 /* ---------- 창 ---------- */
 let after = null;
@@ -303,7 +303,7 @@ function raids() { sheet(`<h2>토벌 의뢰</h2><p style="margin-bottom:12px">�
 function raidInfo() { if (!S.raid) return raids(); const r = S.raid, d = D.raids[r.id], w = d.win; sheet(`<div class="big"><div class="pic">${monPic(r.id, true, 0, 1.5)}</div><h2>${d.n}</h2><p>${d.d}</p></div><div class="bar hp" style="margin:12px 0">${ic('heart')}<div class="tr"><i style="width:${(r.hp / r.max) * 100}%"></i></div><span>${num(r.hp)}/${num(r.max)}</span></div><p>퀘스트를 완수하면 때려요. 어려운 퀘스트와 메인퀘스트일수록 세게, 파워가 높을수록 더 세게 때려요.</p><div class="drops" style="justify-content:flex-start;margin-top:12px">이기면 <i>${ic('coin')}${w.gold}</i><i>${ic('gem')}${w.gem}</i>${w.egg ? `<i>${ic('egg_star')}알 ${w.egg}개</i>` : ''}${w.pet ? `<i>${ic('tpet')}${D.pets[w.pet].n}</i>` : ''}</div><div class="end"><button class="btn" data-a="dropRaid">의뢰 포기</button><button class="btn red" data-a="close">닫기</button></div>`); }
 function settings() { const o = S.opts; sheet(`<h2>설정</h2><label class="fld" style="margin-top:0"><span>하루가 바뀌는 시각</span><select class="in" id="f-start">${[0, 1, 2, 3, 4, 5, 6].map(h => `<option value="${h}" ${o.start === h ? 'selected' : ''}>${h ? '새벽 ' + h + '시' : '밤 12시 (자정)'}</option>`).join('')}</select></label><p class="mut sm" style="margin:8px 0 14px">늦게 자는 편이라면 뒤로 미뤄 두세요. 그 시각이 지나야 못 한 퀘스트로 HP가 줄어요.</p>
   <div class="rowx">${ic('thero', 2)}<span>이름과 모습</span><button class="btn s" data-a="look">바꾸기</button></div><div class="rowx">${ic('s_shout', 2)}<span>소리</span><button class="btn s" data-a="sound">${o.sound ? '끄기' : '켜기'}</button></div><div class="rowx">${ic('special', 2)}<span>백업 파일</span><button class="btn s" data-a="backup">저장</button><button class="btn s" data-a="restore">불러오기</button></div>
-  ${window.QuestWeb?.row(ic('flag', 2)) || ''}<div class="rowx">${ic('chest', 2)}<span>처음부터 다시 시작</span><button class="btn s" data-a="wipe">초기화</button></div><p class="mut sm" style="margin-top:12px">${Store.mode === 'cloud' ? '기록은 내 Claude 계정에 저장돼서 다른 기기에서 열어도 이어져요.' : '기록은 이 브라우저에만 저장돼요. 가끔 백업 파일을 저장해 두세요.'} 알림은 이 페이지를 열어 둔 동안에만 울려요.</p><div class="end"><button class="btn red" data-a="close">닫기</button></div>`); }
+  ${window.QuestSync?.row(ic('gem', 2)) || ''}${window.QuestWeb?.row(ic('flag', 2)) || ''}<div class="rowx">${ic('chest', 2)}<span>처음부터 다시 시작</span><button class="btn s" data-a="wipe">초기화</button></div><p class="mut sm" style="margin-top:12px">${Store.mode === 'cloud' ? '기록은 내 Claude 계정에 저장돼서 다른 기기에서 열어도 이어져요.' : window.QuestSync?.on ? '기록은 이 기기와 온라인 저장소에 함께 저장돼요.' : '기록은 이 브라우저에만 저장돼요. 가끔 백업 파일을 저장해 두세요.'} 알림은 이 페이지를 열어 둔 동안에만 울려요.</p><div class="end"><button class="btn red" data-a="close">닫기</button></div>`); }
 
 /* ---------- 일어난 일 보여 주기 ---------- */
 let line = Promise.resolve(), waiting = 0, era = 0; // era: 세계를 떠날 때마다 오른다. 줄 서 있던 장면은 자기 세계가 끝났으면(gone) 그만둔다
@@ -393,7 +393,7 @@ const A = {
   buyInc: () => toItem('gold', 'incub'), seePet(b) { U.pet = b.dataset.id; body(); if (!wide || innerWidth < 1100) main.scrollIntoView({ block: 'start', behavior: calm.matches ? 'auto' : 'smooth' }); },
   feed(b) { const { id, f } = b.dataset; if (!can()) return; const r = mutate(s => G.feed(s, id, f)); if (!r) return; sfx.item(); if (r.grew) { sheet(`<div class="big"><div class="pic">${petPic(id, r.grew, r.grew === 2 ? 1.75 : 3)}</div><h2>${josa(D.pets[id].n, '이', '가')} ${r.grew === 2 ? '다 자랐어요' : '쑥 자랐어요'}</h2><p>${r.grew === 2 ? '이제 안장만 있으면 타고 다닐 수 있어요.' : '계속 먹이를 주면 탈 수 있을 만큼 자라요.'}</p><div class="end"><button class="btn red" data-a="close">좋아요</button></div></div>`); sfx.level(); } else toast(r.like ? `가장 좋아하는 먹이예요! ${r.n}만큼 자랐어요` : `맛있게 먹고 ${r.n}만큼 자랐어요`, null, null, f); },
   walk(b) { const id = b.dataset.id; mutate(s => { if (s.pet === id && !s.ride) s.pet = null; else { s.pet = id; s.ride = false; } }); sfx.tap(); }, ride(b) { mutate(s => { if (s.pet === b.dataset.id && s.ride) s.ride = false; else { s.pet = b.dataset.id; s.ride = true; } }); sfx.tap(); }, saddle(b) { if (!G.has(S, 'saddle')) return toItem('gem', 'saddle'); mutate(s => { G.give(s, 'saddle', -1); s.pets[b.dataset.id].saddle = true; s.pet = b.dataset.id; s.ride = true; }); sfx.level(); toast('안장을 얹고 올라탔어요'); },
-  install() { window.QuestWeb?.install(sheet, toast); }, // 깃허브 페이지에서 열었을 때만
+  install() { window.QuestWeb?.install(sheet, toast); }, async sync() { await window.QuestSync?.press(toast); if (dlg.open && dlg.querySelector('[data-a=sync]')) settings(); else if (!S) render(); }, // 깃허브 페이지에서 열었을 때만
   async backup() { const data = JSON.stringify({ app: 'quest', state: S }), name = `quest_${today}.json`, d = await Store.use('downloads'); try { if (d) await d.save({ filename: name, data }); else { const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([data], { type: 'application/json' })); a.download = name; a.click(); } } catch { toast('파일 저장을 취소했거나 만들지 못했어요'); } }, restore() { $('#restore').click(); },
   wipe() { sheet(`<h2>처음부터 다시 할까요?</h2><p>캐릭터, 퀘스트, 습관, 보상이 모두 사라지고 되돌릴 수 없어요. 먼저 백업 파일을 저장해 두는 걸 권해요.</p><div class="end"><button class="btn" data-a="close">취소</button><button class="btn red" data-a="wipeGo">모두 지우기</button></div>`); }, wipeGo() { if (fighting()) return; shut(); leave(); A.rev = S.rev + 1; S = null; Store.save({ v: 1, rev: A.rev, gone: true }); U.look = newLook(); render(true); }, // 지웠다는 표시를 바로 남겨서, 새 캐릭터를 만들기 전에 다시 열어도 지난 기록이 돌아오지 않는다
   alarmDone(b) { $('#alarm').hidden = true; const c = document.querySelector(`.stamp[data-id="${CSS.escape(b.dataset.id)}"]`); if (c && U.tab === 'quest') c.click(); else { const q = S.quests.find(x => x.id === b.dataset.id); if (q) { hold = !!S.raid && U.tab !== 'adv'; const ev = mutate(s => G.complete(s, q.id, today), { quiet: true }); body(); play(ev); toast(`${short(q.n)} 완수`); } } }, alarmOff() { $('#alarm').hidden = true; },
@@ -424,7 +424,7 @@ function render(top) {
   scene(); head(); body(); if (top) scrollTo(0, 0);
 }
 /* ---------- 시간 ---------- */
-function tick() { if (!S || !sure || busy) return; const d = G.todayOf(new Date(), S.opts.start); today = d < S.day ? S.day : d; if (today > S.day) { const r = mutate(s => G.rollover(s, today), { quiet: true }); render(); if (r) report(r); } remind(); }
+function tick() { if (!S || !sure || busy) return; const d = G.todayOf(new Date(), S.opts.start); today = d < S.day ? S.day : d; if (today > S.day) { const r = mutate(s => G.rollover(s, today), { quiet: true, auto: true }); render(); if (r) report(r); } remind(); }
 const rung = new Set(); try { for (const k of (sessionStorage.getItem('quest:rung') || '').split(',')) rung.add(k); } catch { /* 무시 */ }
 function remind() { // 알림 시간이 되면 화면 위에 띄운다 (페이지가 열려 있을 때만)
   const now = mins(nowHM()), q = S.quests.find(x => x.time && x.due === today && mins(x.time) <= now && !rung.has(x.id + today)); if (!q) return; rung.add(q.id + today); try { sessionStorage.setItem('quest:rung', [...rung].slice(-40).join()); } catch { /* 무시 */ } if (now - mins(q.time) > 30) return remind();
@@ -432,12 +432,12 @@ function remind() { // 알림 시간이 되면 화면 위에 띄운다 (페이�
 }
 
 /* ---------- 저장된 것 읽기 ---------- */
-function fix(s) { delete s.skip; const b = G.create({}, s.day || G.todayOf()); for (const k in b) if (s[k] === undefined) s[k] = b[k]; for (const k of ['hero', 'opts', 'buff', 'adv', 'gear', 'wear']) for (const j in b[k]) if (s[k][j] === undefined) s[k][j] = b[k][j]; const h = s.hero; s.avatars = s.avatars.filter(k => D.avatars[k]); if (!D.avatars[h.avatar]) h.avatar = null; if (!Hero.STYLES[h.hair]) h.hair = 0; if (!Hero.HAIR[h.hc]) h.hc = 0; if (!Hero.SKIN[h.skin]) h.skin = 1; if (h.sex !== 'f') h.sex = 'm'; h.exp = Math.min(h.exp, D.need(h.lv) - 1);
+function fix(s) { delete s.skip; delete s.force; const b = G.create({}, s.day || G.todayOf()); for (const k in b) if (s[k] === undefined) s[k] = b[k]; for (const k of ['hero', 'opts', 'buff', 'adv', 'gear', 'wear']) for (const j in b[k]) if (s[k][j] === undefined) s[k][j] = b[k][j]; const h = s.hero; s.avatars = s.avatars.filter(k => D.avatars[k]); if (!D.avatars[h.avatar]) h.avatar = null; if (!Hero.STYLES[h.hair]) h.hair = 0; if (!Hero.HAIR[h.hc]) h.hc = 0; if (!Hero.SKIN[h.skin]) h.skin = 1; if (h.sex !== 'f') h.sex = 'm'; h.exp = Math.min(h.exp, D.need(h.lv) - 1);
   const good = s.habits.filter(b => b.neg === false); if (good.length) s.oldHabits = [...(s.oldHabits || []), ...good.map(({ id, n, d }) => ({ id, n, d }))]; // 좋은 습관은 이제 쓰지 않는다. 적어 둔 이름만 따로 남긴다
   s.habits = s.habits.filter(b => b.neg !== false).map(({ id, n, d, down, day }) => ({ id, n, d, down: down || 0, day: day || null })); return s; }
 function onState(v, ok) {
   if (v?.gone) { // 처음부터 시작하려고 지운 기록
-    if (!ok) return; if (S && busy) return void setTimeout(() => onState(v, ok), 500); if (S && S.rev > v.rev) return; A.rev = v.rev; v = null; if (S) { shut(); leave(); }
+    if (!ok) return; if (S && busy) return void setTimeout(() => onState(v, ok), 500); if (S && S.rev > v.rev && !v.force) return; A.rev = v.rev; v = null; if (S) { shut(); leave(); }
   }
   if (ok) sure = true; if (v) { const typing = /INPUT|TEXTAREA/.test(document.activeElement?.tagName) && document.activeElement.value; S = fix(v); today = S.day; if (busy) return; if (ok) tick(); if (typing && !U.first) { head(); return; } U.first = false; render(); if (ok && U.back) reopen(); return; }
   if (!ok) return; S = null; render();
