@@ -52,15 +52,15 @@ const ln = (a, pts, c) => a.stroke(pts, c, 1, true); // 이미 칠한 곳 위에
 /* ---------- 관절 ---------- */
 function ik(ax, ay, bx, by, l1, l2, bend) { let dx = bx - ax, dy = by - ay, d = Math.hypot(dx, dy) || 0.01; const m = l1 + l2 - 0.05; if (d > m) { dx *= m / d; dy *= m / d; d = m; } const q = (l1 * l1 - l2 * l2 + d * d) / (2 * d), h = Math.sqrt(Math.max(0, l1 * l1 - q * q)); return [ax + (dx * q) / d + (dy * h * bend) / d, ay + (dy * q) / d - (dx * h * bend) / d]; }
 function rig(name) {
-  const J = { lean: 0, dy: 0, hd: [0, 0], hA: [40.6, 77], hB: [68.4, 62.4], fA: [42.8, 109], fB: [55, 109], rA: 0, rB: 0, front: true, wa: -84, sway: 0, eyes: '', bA: 1, bB: -1 };
+  const J = { lean: 0, dy: 0, hd: [0, 0], hA: [40.6, 77], hB: [68.4, 62.4], fA: [45.4, 109], fB: [55.6, 108], rA: 0, rB: 0, hip: 79, front: true, wa: -84, sway: 0, eyes: '', bA: 1, bB: -1 };
   let n = name; if (n.startsWith('ride')) { J.sit = true; n = n.slice(5) || 'idle0'; }
   if (n.startsWith('idle')) { const t = +n[4] || 0; J.dy = [0, 0, 1, 1][t]; J.hd[1] = [0, 0, 0, 0][t]; J.sway = [0, 0.7, 1.2, 0.5][t]; J.hA = [40.6, 77 + J.dy]; J.idle = true; }
-  else if (n.startsWith('walk')) { const q = (+n[4] / 6) * 6.283, c = Math.cos(q), s = Math.sin(q), up = v => Math.max(0, v); J.front = false; J.fB = [51 - 10.5 * c, 109 - up(s) * 5]; J.fA = [49 + 10.5 * c, 109 - up(-s) * 5]; J.rB = up(s) * 0.7 * c; J.rA = up(-s) * -0.7 * c; J.dy = Math.abs(s) > 0.5 ? -1 : 0; J.lean = 2; J.hA = [41 - 6 * c, 76 - Math.abs(c)]; J.hB = [69.4 + 2 * c, 61 + J.dy]; J.wa = -80 + 4 * c; J.sway = -6 + 1.5 * Math.sin(q * 2); J.lift = 4; }
-  else if (n === 'wind') { J.lean = -4; J.hB = [65, 39]; J.bB = 1; J.wa = -128; J.fA = [39, 109]; J.fB = [58, 109]; J.hA = [38, 74]; J.sway = 3; J.behind = true; J.raise = true; }
-  else if (n === 'hit') { J.lean = 8; J.dy = 2; J.hB = [79, 64]; J.wa = 8; J.fA = [34, 109]; J.fB = [66, 109]; J.front = false; J.hA = [38, 72]; J.bA = 1; J.sway = -10; J.open = true; J.slash = true; J.raise = true; J.eyes = 'focus'; }
+  else if (n.startsWith('walk')) { const q = (+n[4] / 6) * 6.283, c = Math.cos(q), s = Math.sin(q); J.front = false; const go = (i, x) => { const k = i % 6; return [[x + [9.6, 4.6, -4.4, -9.4, -4.6, 5][k], 109 - [0.4, 0, 0, 1.2, 6, 2.6][k]], [-0.24, 0, 0, 0.3, 0.7, -0.1][k]]; }; [J.fA, J.rA] = go(+n[4], 50.4); [J.fB, J.rB] = go(+n[4] + 3, 52.6); J.dy = Math.abs(s) > 0.5 ? -1 : 0; J.lean = 2; J.hA = [41 - 6 * c, 76 - Math.abs(c)]; J.hB = [69.4 + 2 * c, 61 + J.dy]; J.wa = -80 + 4 * c; J.sway = -6 + 1.5 * Math.sin(q * 2); J.lift = 4; }
+  else if (n === 'wind') { J.lean = -4; J.hB = [65, 39]; J.bB = 1; J.wa = -128; J.fA = [41.4, 109]; J.fB = [58.6, 108]; J.hA = [38, 74]; J.sway = 3; J.behind = true; J.raise = true; }
+  else if (n === 'hit') { J.lean = 8; J.dy = 2; J.hB = [79, 64]; J.wa = 8; J.fA = [36, 109]; J.rA = 0.1; J.fB = [63.6, 108.6]; J.hip = 83; J.front = false; J.hA = [38, 72]; J.bA = 1; J.sway = -10; J.open = true; J.slash = true; J.raise = true; J.eyes = 'focus'; }
   else if (n === 'cast') { J.dy = -1; J.hB = [70, 57]; J.hA = [63, 63]; J.bA = -1; J.wa = -84; J.sway = -4; J.eyes = 'shut'; J.open = true; J.magic = true; J.lift = 6; }
-  else if (n === 'joy') { J.dy = -2; J.hB = [74, 43]; J.hA = [32, 43]; J.bA = 1; J.bB = -1; J.wa = -72; J.sway = 3; J.eyes = 'joy'; J.open = true; J.raise = true; J.fA = [44, 107]; J.fB = [56, 107]; }
-  else if (n === 'hurt') { J.lean = -6; J.dy = 2; J.hd = [-1, 0]; J.hB = [64, 68]; J.hA = [37, 73]; J.wa = -58; J.eyes = 'hurt'; J.sway = 5; J.fA = [39, 109]; J.fB = [58, 109]; }
+  else if (n === 'joy') { J.dy = -2; J.hB = [74, 43]; J.hA = [32, 43]; J.bA = 1; J.bB = -1; J.wa = -72; J.sway = 3; J.eyes = 'joy'; J.open = true; J.raise = true; J.fA = [45, 107]; J.fB = [56, 106]; }
+  else if (n === 'hurt') { J.lean = -6; J.dy = 2; J.hd = [-1, 0]; J.hB = [64, 68]; J.hA = [37, 73]; J.wa = -58; J.eyes = 'hurt'; J.sway = 5; J.fA = [41.4, 109]; J.fB = [57.6, 108]; J.hip = 80.6; }
   return J;
 }
 
@@ -232,15 +232,25 @@ const AVATARS = {
 /* ---------- 신발과 다리 ---------- */
 const bootOf = foot => { if (!foot) return null; const m = METR[foot.tier]; return { pow: { r: m, cuff: C.red, plate: true }, con: { r: m, cuff: C.teal, plate: true }, int: { r: C.violet, cuff: m, curl: true }, luk: { r: C.leather, cuff: C.green, wing: foot.tier ? m : C.cream } }[foot.kind]; };
 const turn = (l, x, y, q) => { if (!q) return l; const s = Math.sin(q), c = Math.cos(q); return l.map(([u, v, k]) => [x + (u - x) * c - (v - y) * s, y + (u - x) * s + (v - y) * c, k]); };
-function boot(a, x, y, b, front, rot = 0) {
-  const r = b.r, T = l => turn(at(l, x, y), x, y - 8, rot);
-  cel(a, T(front ? [[-2.7, -13], [2.7, -13], [2.5, -6], [3.3, -3.4], [3.6, 1, 1], [-3.6, 1, 1], [-3.5, -3], [-2.7, -6]] : [[-2.9, -13], [2.8, -13], [2.6, -7], [4.4, -4.4], [7, -3], [7.8, 1, 1], [-3.4, 1, 1], [-3.2, -5]]), r, { s: [-2, 0], l: [1, -1] });
-  if (b.plate) { ln(a, T(front ? [[-2, -5], [0, -4], [3, -5]] : [[-2, -4], [2, -5], [6, -3]]), r[1]); ln(a, T([[-2, -9], [0, -8], [2, -9]]), r[1]); } else { ln(a, T(front ? [[-2, -5], [0, -4.4], [2, -5]] : [[-1, -5], [1, -5], [3, -5]]), r[1]); ln(a, T([[-2, -8], [0, -7.4], [2, -8]]), r[1]); }
-  for (let i = -4; i < (front ? 4 : 8); i++) { const [u, v] = T([[i + 0.5, 0.5]])[0]; if (a.at(u, v)) a.px(u, v, r[0]); }
-  if (b.curl) cel(a, tube(T([[6, -1], [9.4, -2], [10.4, -5]]), [3, 2.4, 1]), r, {}); if (b.wing) cel(a, T([[-3, -9], [-11, -14], [-9, -9], [-11, -7], [-7, -4], [-3, -4]]), b.wing, { sharp: true });
-  cel(a, T([[-3.8, -15.2, 1], [3.8, -15.2, 1], [3.6, -11.6, 1], [0.4, -10.8, 1], [-3.6, -11.6, 1]]), b.cuff || r, { sharp: true, t: [1, 3, 4], s: [-2, 0], l: [2, -1] });
+// (x,y): 발바닥 가운데, lean: 정강이가 기운 각도, rot: 발이 기운 각도, h: 장화 목의 길이. 목과 발을 한 덩어리로 그려서 발목이 끊기지 않게 한다
+function boot(a, x, y, b, lean = 0, rot = 0, h = 8.6) {
+  const r = b.r, an = [x, y - 4], F = l => turn(at(l, x, y), an[0], an[1], rot), N = l => turn(at(l, an[0], an[1]), an[0], an[1], lean);
+  if (b.wing) cel(a, N([[-1, -3], [-6, -7.6], [-5.4, -5], [-8, -4.6], [-5.6, -2.4], [-6.6, -0.8], [-1, 0]]), b.wing, { sharp: true });
+  const [tl, tr] = N([[-2.9, -h], [2.9, -h]]), [ml, mr] = N([[-2.5, -2.4], [2.4, -2.4]]), [hl, s0, s1, toe, top, ins] = F([[-3.1, -2.6], [-3, 1], [6, 1], [6.7, -0.6], [5.4, -2.6], [3, -4]]);
+  cel(a, [[...tl, 1], tr, mr, ins, top, toe, [...s1, 1], [...s0, 1], hl, ml], r, { s: [-2, 0], l: [1, -1] });
+  ln(a, N([[-1.6, -1.6], [0.4, -1], [2.4, -2]]), r[1]); if (b.plate) { ln(a, N([[-2, -5], [0, -4.2], [2, -5]]), r[1]); ln(a, F([[2, -3.6], [3, -2], [3, 0]]), r[1]); } else ln(a, N([[-0.6, -5.4], [0.8, -5], [2.2, -5.4]]), r[1]);
+  for (let i = -3; i < 6; i++) { const [u, v] = F([[i + 0.5, 0.5]])[0]; if (a.at(u, v)) a.px(u, v, r[0]); }
+  if (b.curl) cel(a, tube(F([[5, -1], [8, -1.8], [9, -4.4]]), [2.8, 2.2, 1]), r, {});
+  cel(a, N([[-3.5, -h - 1.4, 1], [3.5, -h - 1.4, 1], [3.3, -h + 1.4, 1], [-3.3, -h + 1.4, 1]]), b.cuff || r, { sharp: true, t: [1, 3, 4], s: [-2, 0], l: [2, -1] });
 }
-function leg(a, hip, ft, O, f, front, rot) { const an = [ft[0] - Math.sin(rot) * 6, ft[1] - 13], kn = ik(hip[0], hip[1], an[0], an[1], 9.2, 9.2, -1), p = O.pants; if (O.robe) return boot(a, ft[0], ft[1], O.boot, front, rot); cel(a, tube([[hip[0], hip[1] - 3], kn, an], f ? [7.4, 7, 5.6] : [8.2, 7.8, 6.2]), p, { s: [-3, 1], l: [1, 0] }); ln(a, [[kn[0] - 3, kn[1] + 2], [kn[0], kn[1] + 3.4], [kn[0] + 2, kn[1] + 2]], p[1]); ln(a, [[kn[0] + 2, kn[1] - 4], [kn[0], kn[1] - 2], [kn[0] - 1, kn[1]]], p[1]); boot(a, ft[0], ft[1], O.boot, front, rot); }
+// 엉덩이, 무릎, 발목을 잇는다. 무릎은 늘 앞(오른쪽)으로 굽고, 서 있을 때는 곧게 편다
+function leg(a, hip, ft, O, f, rot, far) {
+  const sh = r => (far && r ? shade(r).map((c, i) => mixI(r[i], c, 0.62)) : r), B = far ? { ...O.boot, r: sh(O.boot.r), cuff: sh(O.boot.cuff), wing: null } : O.boot; if (O.robe) return boot(a, 52 + Math.max(-9, Math.min(10, ft[0] - 52)), ft[1], B, 0, rot * 0.5); // 긴 옷에서는 발끝만 보이게 모은다
+  const p = sh(O.pants), an = [ft[0], ft[1] - 4], d = Math.hypot(an[0] - hip[0], an[1] - hip[1]), l = Math.max(13.1, d / 2 + 0.02), kn = ik(hip[0], hip[1], an[0], an[1], l, l, 1), lean = Math.atan2(kn[0] - an[0], an[1] - kn[1]), q = 0.42, end = [an[0] + (kn[0] - an[0]) * q, an[1] + (kn[1] - an[1]) * q], bent = Math.abs(Math.atan2(kn[0] - hip[0], kn[1] - hip[1]) + lean) > 0.5;
+  cel(a, tube([[hip[0], hip[1] - 4], [(hip[0] + kn[0]) / 2, (hip[1] + kn[1]) / 2], kn, end], f ? [8, 7.4, 6.2, 5.4] : [8.4, 7.8, 6.6, 5.8]), p, { s: [-3, 1], l: [1, 0] });
+  if (bent) ln(a, [[kn[0] - 2.6, kn[1] + 1], [kn[0] - 0.6, kn[1] + 1.6], [kn[0] + 1.4, kn[1] + 1]], p[1]); else ln(a, [[kn[0] - 1.6, kn[1] + 1.4], [kn[0] + 0.6, kn[1] + 2.2], [kn[0] + 2, kn[1] + 1.4]], p[1]);
+  boot(a, ft[0], ft[1], B, lean, rot);
+}
 const fist = (a, [x, y], sk, glove) => { const r = glove || SKINR[sk], X = Math.round(x) - 2, Y = Math.round(y) - 2; cel(a, [[X, Y + 1], [X + 1, Y], [X + 4, Y], [X + 5, Y + 1], [X + 5, Y + 4], [X + 4, Y + 5], [X + 1, Y + 5], [X, Y + 4]], r, { sharp: true, s: [-1, 1] }); a.px(X + 2, Y + 2, r[1]); a.px(X + 2, Y + 3, r[1]); };
 function arm(a, s, h, O, f, bend, len) {
   const el = ik(s[0], s[1], h[0], h[1], len, len, bend), c = O.sleeve, e = [(el[0] + h[0] * 5) / 6, (el[1] + h[1] * 5) / 6];
@@ -264,7 +274,7 @@ function hero(cfg, name = 'idle0') {
   if (cp) { Q([[41, 53], [61, 53], [65, 66], [67, 84], [67, 98], [60, 95], [52, 99], [44, 96], [36, 101], [33, 86], [37, 66]], cp, { t: [0, 1, 2], s: [-4, 1], l: [1, 0] }); lnK([[38, 62], [36, 80], [36, 98]], cp[2]); lnK([[63, 62], [65, 80], [64, 95]], cp[3]); }
   if (O.scarf) Q([[43, 54], [36, 53], [27, 58], [20, 66], [23, 67], [20, 73], [29, 66], [38, 60]], O.scarf, { s: [-1, 2] });
   // 2. 다리
-  if (!only) { if (!J.sit) { leg(a, J.front ? [46.8, 80.6] : [49, 80.6], J.fA, O, f, J.front, J.rA); leg(a, J.front ? [55.2, 80.6] : [53.4, 80.6], J.fB, O, f, false, J.rB); } else { cel(a, tube([[52, 80], [62, 85], [60, 92]], [9, 8, 7]), shade(O.pants), {}); boot(a, 59, 104, { r: shade(O.boot.r), cuff: O.boot.cuff && shade(O.boot.cuff) }, false); } }
+  if (!only) { if (!J.sit) { const hy = J.hip + J.dy * 0.4; leg(a, [J.front ? 55.4 : 53.4, hy], J.fB, O, f, J.rB, true); leg(a, [J.front ? 47.4 : 50, hy], J.fA, O, f, J.rA); } else { cel(a, tube([[52, 80], [62, 85], [60, 92]], [9, 8, 7]), shade(O.pants), {}); boot(a, 59, 104, { r: shade(O.boot.r), cuff: O.boot.cuff && shade(O.boot.cuff) }); } }
   // 3. 몸통
   const hem = O.robe ? (J.sit ? 90 : 105) : O.coat ? 92 : f ? 85 : 83, w = O.robe ? 13 : f ? 12.4 : 9.6, tn = O.tunic, spread = O.robe && !J.sit ? Math.min(6, Math.abs(J.fB[0] - J.fA[0]) * 0.16) : 0;
   P(f ? [[43, 53], [48, 50], [56, 50], [60.6, 53], [60.4, 60], [58.4, 68], [61.4, 76], [52.5 + w + spread, hem], [53, hem + 2], [52.5 - w - spread, hem], [44, 76], [46, 68], [43, 60]] : [[42, 53], [48, 50], [56, 50], [61, 53], [61.4, 60], [60, 68], [61.6, 76], [52.5 + w + spread + 0.6, hem], [53, hem + 1.4], [52.5 - w - spread, hem], [43, 76], [44, 68], [42, 60]], tn, { s: [-3, 1], l: [2, -1] });
@@ -295,7 +305,7 @@ function hero(cfg, name = 'idle0') {
   const wpn = () => { if (cfg.bare) return; const q = Math.abs(Math.sin((ang * Math.PI) / 180)); tip = weapon(a, W1, wp.tier, J.hB[0], J.hB[1], ang, { low: ang < -60 && ang > -100 && J.hB[1] > 54 ? -(109.6 - (J.lift || 0) - J.hB[1]) / q : -42 }); };
   const gripB = () => { if (!only) fist(a, J.hB, sk, O.big ? O.bracer : null); };
   if (J.behind) { wpn(); armB(); gripB(); }
-  if (J.sit && !only) { cel(a, tube([[55, 81], [66, 85], [64.6, 93]], f ? [9.4, 8.6, 7] : [10, 9, 7.6]), O.pants, { s: [-2, 2] }); boot(a, 64, 106, O.boot, false); }
+  if (J.sit && !only) { cel(a, tube([[55, 81], [66, 85], [64.6, 93]], f ? [9.4, 8.6, 7] : [10, 9, 7.6]), O.pants, { s: [-2, 2] }); boot(a, 64, 106, O.boot); }
   if (!J.behind) armB();
   // 7. 목둘레
   if (only !== 'body') { cel(a, [[x - 4, y + 4], [x + 2, y + 5], [x + 2.4, y + 10], [x - 1, y + 11], [x - 4, y + 9]], SKINR[sk], { sharp: true, t: [0, 1, 1] }); }
@@ -330,7 +340,7 @@ function piece(slot, kind, tier = 0) {
   if (slot === 'weapon') { const L = { club: 0, staff: 0, sword: -14, dagger: -6, mace: -6 }[kind]; tier = Math.min(tier, 9); weapon(a, kind, tier, 40 + L * 0.7, 46 - L * 0.7, -52); if (kind === 'dagger') weapon(a, kind, tier, 48, 54, -52); }
   if (slot === 'head') HATS[kind](a, 40, 50, tier);
   if (slot === 'body') { const b = hero({ sex: 'm', bare: true, only: 'body', gear: { body: { kind, tier } } }, 'show'); pieces.set(k, b.crop()); return pieces.get(k); }
-  if (slot === 'foot') { const b = bootOf({ kind, tier }); boot(a, 24, 42, b, false); boot(a, 40, 48, b, false); }
+  if (slot === 'foot') { const b = bootOf({ kind, tier }); boot(a, 24, 42, b); boot(a, 35, 47, b); }
   a = a.outline(LINE).crop(); pieces.set(k, a); return a;
 }
 root.Hero = { hero, head, piece, SKIN, HAIR, HAIRN, STYLES, METAL, GEMS, MAIN, AVATARS, tierOf, rgbGem, W, H, CX, FEET, tools: { cel, tube, puffs, ell, ln, C, METR, GEMR } };
